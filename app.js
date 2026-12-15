@@ -331,21 +331,37 @@ function renderSelectedList() {
     });
 }
 
-function searchCourses() {
-const prefijosCfg = ['ccd', 'ehc', 'ehi'];
-const cursos = datosCursos.filter(curso => {
-    if (!query) return true;
-    const siglaLimpia = limpiarTexto(curso.sigla);
-    const nombreLimpio = limpiarTexto(curso.nombre);
+// Alias de búsqueda: al escribir la clave (en minúsculas) se muestran los cursos cuya sigla parte con estos prefijos.
+// CFG = Formación General: EHC, EHI y CCD. Para agregar otro alias, añade una línea aquí.
+const ALIAS_BUSQUEDA = {
+    cfg: ['EHC', 'EHI', 'CCD']
+};
 
-    return (
-        siglaLimpia.includes(query) ||
-        nombreLimpio.includes(query) ||
-        (query === 'cfg' && prefijosCfg.some(prefijo => siglaLimpia.startsWith(prefijo)))
-    );
-});
+function searchCourses() {
+    renderSchedule(); 
+    const query = limpiarTexto(courseSearchInput.value).trim();
+    courseResultsDiv.innerHTML = '';
+
+    // Alias: palabras como "cfg" se reemplazan por un grupo de siglas (ver ALIAS_BUSQUEDA)
+    const prefijosAlias = [];
+    const tokens = query.split(/\s+/).filter(Boolean).filter(t => {
+        if (ALIAS_BUSQUEDA[t]) { prefijosAlias.push(...ALIAS_BUSQUEDA[t]); return false; }
+        return true;
+    });
+
+    let cursos;
+    if (prefijosAlias.length) {
+        // Cursos cuya sigla parte con alguno de los prefijos; el resto de las palabras (si hay) filtra por sigla o nombre
+        cursos = datosCursos
+            .filter(curso => prefijosAlias.some(p => curso.sigla.toUpperCase().startsWith(p))
+                && tokens.every(t => limpiarTexto(curso.sigla + ' ' + curso.nombre).includes(t)))
+            .sort((x, y) => x.sigla.localeCompare(y.sigla));
+    } else {
+        cursos = datosCursos.filter(curso => 
+            limpiarTexto(curso.sigla).includes(query) || limpiarTexto(curso.nombre).includes(query)
+        );
+    }
     // Profesores: solo con texto escrito; todas las palabras deben aparecer (en cualquier orden)
-    const tokens = query.split(/\s+/).filter(Boolean);
     const profesores = tokens.length
         ? indiceProfesores.filter(p => tokens.every(t => p.norm.includes(t)))
         : [];
